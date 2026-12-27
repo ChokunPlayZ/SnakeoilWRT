@@ -44,13 +44,33 @@ wget -qO- https://raw.githubusercontent.com/ChokunPlayZ/SnakeoilWRT/main/snakeoi
 
 ### LuCI EazyUI (EN / ไทย)
 
-Running SnakeoilWRT automatically registers **LuCI → Network → SnakeoilWRT** (and `http://<router-ip>/snakeoil/`) with 5 full router management tabs backed by a strictly-sanitized OpenWrt CGI endpoint (`/www/cgi-bin/snakeoilwrt`):
+Running SnakeoilWRT automatically registers **LuCI → Network → SnakeoilWRT** (and `http://<router-ip>/snakeoil/`) with 5 full router management tabs backed by a strictly-sanitized OpenWrt CGI endpoint (`/www/cgi-bin/snakeoilwrt`) — 100% self-contained offline (all `Mali` + `Sriracha` WOFF2 fonts inlined, zero CDN requests):
 - **1. Audio Tuning:** Presets (`Balanced`, `Purist`, `Extreme`), granular toggles, DNS/DHCP/inter-VLAN options, one-click Apply / Dry-Run / Revert
 - **2. Port Manager:** Per-RJ45 port role (`LAN`, `Audio VLAN`, `Disabled`), link speed (`Auto / 100M / 10M`), EEE toggle, admin up/down
 - **3. VLAN Mappings:** Interactive 802.1Q / `bridge-vlan` port tagging matrix (`—`, `U*`, `T`), custom subnets, DHCP pools, and firewall zones
 - **4. Wireless Manager:** Per-radio channel, width (`HT20..HE160`), TX power, country code, and multi-SSID editor (security, VLAN mapping, client isolation, multicast-to-unicast, hidden SSID)
 - **5. WAN Manager:** DHCP, PPPoE (Bridge Mode), Static IP, ISP VLAN ID, MTU, MAC clone, DNS, IPv6, TCP MSS clamping, and Software/Hardware Flow Offloading
 - Full **English / Thai (`EN / ไทย`)** toggle; skip Web UI installation anytime with `--no-webui`
+
+---
+
+## Screenshots
+
+### Audio Tuning (English & ไทย)
+
+| English | ภาษาไทย |
+|---|---|
+| ![SnakeoilWRT EazyUI — Audio Tuning (EN)](./docs/screenshots/eazyui-audio-en.png) | ![SnakeoilWRT EazyUI — Audio Tuning (TH)](./docs/screenshots/eazyui-audio-th.png) |
+
+### Router Management Tabs
+
+| Port Manager | VLAN Mappings |
+|---|---|
+| ![SnakeoilWRT EazyUI — Port Manager](./docs/screenshots/eazyui-ports.png) | ![SnakeoilWRT EazyUI — VLAN Mappings](./docs/screenshots/eazyui-vlans.png) |
+
+| Wireless Manager | WAN Manager |
+|---|---|
+| ![SnakeoilWRT EazyUI — Wireless Manager](./docs/screenshots/eazyui-wireless.png) | ![SnakeoilWRT EazyUI — WAN Manager](./docs/screenshots/eazyui-wan.png) |
 
 ### 2. Offline Zero-Dependency Copy-Paste One-Liner
 
