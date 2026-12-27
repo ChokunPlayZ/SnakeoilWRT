@@ -580,6 +580,9 @@ assert_file_contains "${R8}/etc/config/network" "option name 'br-audio'" "Offlin
 assert_eq "$(cat "${R8}/sys/bus/usb/devices/usb1/authorized")" "0" "Offline Purist one-liner applied USB Silence Mode"
 assert_exists "${R8}/www/snakeoil/index.html" "Offline Purist one-liner unpacked embedded LuCI Web UI"
 assert_file_contains "${R8}/www/snakeoil/index.html" "จัดการเครือข่ายเสียง" "Embedded LuCI EazyUI includes Thai language support"
+assert_file_contains "${R8}/www/snakeoil/index.html" "data:font/woff2;base64," "Embedded LuCI EazyUI inlines WOFF2 fonts for offline use"
+assert_file_not_contains "${R8}/www/snakeoil/index.html" "https://fonts.googleapis.com" "Embedded LuCI EazyUI has zero external Google Fonts dependencies"
+assert_file_not_contains "${R8}/www/snakeoil/index.html" "https://fonts.gstatic.com" "Embedded LuCI EazyUI has zero external gstatic dependencies"
 
 # ------------------------------------------------------------------------------
 # Test 9: EazyUI CGI Endpoints (Ports, VLAN Matrix, Wireless Manager, WAN)
