@@ -16,15 +16,18 @@ OUT_ONELINER_PURIST="${DIST_DIR}/oneliner-purist.txt"
 mkdir -p "$DIST_DIR"
 
 echo "==> Embedding webui/index.html into snakeoilwrt.sh..."
-WEBUI_B64="$(gzip -9 -c "$WEBUI_HTML" | base64 | tr -d '\n')"
-python3 - "$SRC" "$WEBUI_B64" <<'PYEOF'
-import sys, re
-src_path, payload = sys.argv[1], sys.argv[2]
+WEBUI_B64="$(gzip -9 -n -c "$WEBUI_HTML" | base64 | fold -w 76)"
+printf '%s\n' "$WEBUI_B64" | python3 -c '
+import re
+import sys
+
+src_path = sys.argv[1]
+payload = sys.stdin.read().rstrip("\n")
 with open(src_path, "r", encoding="utf-8") as f:
     text = f.read()
-replacement = f'# BEGIN EMBEDDED WEBUI\nEMBEDDED_WEBUI_B64="{payload}"\n# END EMBEDDED WEBUI'
+replacement = f"# BEGIN EMBEDDED WEBUI\nEMBEDDED_WEBUI_B64=\"{payload}\"\n# END EMBEDDED WEBUI"
 new_text, n = re.subn(
-    r'# BEGIN EMBEDDED WEBUI\n.*?\n# END EMBEDDED WEBUI',
+    r"# BEGIN EMBEDDED WEBUI\n.*?\n# END EMBEDDED WEBUI",
     lambda _: replacement,
     text,
     flags=re.S,
@@ -32,7 +35,7 @@ new_text, n = re.subn(
 assert n == 1, f"Expected 1 EMBEDDED WEBUI block, found {n}"
 with open(src_path, "w", encoding="utf-8") as f:
     f.write(new_text)
-PYEOF
+' "$SRC"
 echo "[OK] Embedded Web UI payload ($(printf '%s' "$WEBUI_B64" | wc -c | tr -d ' ') b64 bytes)"
 
 echo "==> Checking POSIX syntax of snakeoilwrt.sh..."
@@ -43,32 +46,34 @@ if command -v dash >/dev/null 2>&1; then
 fi
 
 echo "==> Compressing snakeoilwrt.sh with gzip -9..."
-B64_PAYLOAD="$(gzip -9 -c "$SRC" | base64 | tr -d '\n')"
+B64_PAYLOAD="$(gzip -9 -n -c "$SRC" | base64 | fold -w 76)"
 RAW_BYTES="$(wc -c < "$SRC" | tr -d ' ')"
 B64_BYTES="$(printf '%s' "$B64_PAYLOAD" | wc -c | tr -d ' ')"
 echo "[OK] Raw: ${RAW_BYTES} bytes -> gzip+base64: ${B64_BYTES} bytes"
 
-# Pure-POSIX decoder: uses base64 -d if present, else pure BusyBox awk fallback (no base64 applet needed!)
-DECODER='(command -v base64 >/dev/null 2>&1 && base64 -d || LC_ALL=C awk '\''BEGIN{b="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";for(i=0;i<64;i++)m[substr(b,i+1,1)]=i}{gsub(/[^A-Za-z0-9+\/=]/,"");for(i=1;i<=length($0);i+=4){c1=m[substr($0,i,1)];c2=m[substr($0,i+1,1)];s3=substr($0,i+2,1);s4=substr($0,i+3,1);printf "%c",c1*4+int(c2/16);if(s3!="="){c3=m[s3];printf "%c",(c2%16)*16+int(c3/4)}if(s4!="="){c4=m[s4];printf "%c",(c3%4)*64+c4}}}'\'')'
+# Reuse the installer decoder. Keep base64 input in short lines on the router.
+DECODER="$(sed -n '/^decode_base64() {$/,/^}$/p' "$SRC" | tr '\n' ' ')"
+PAYLOAD_ARGS="$(printf '%s\n' "$B64_PAYLOAD" | sed "s/.*/'&'/" | paste -sd ' ' -)"
 
 # Balanced (default safe) offline one-liner — installs /usr/bin/snakeoilwrt + runs it
-printf "mkdir -p \"\${SNAKEOIL_ROOT:-}/usr/bin\" && printf '%%s' '%s' | %s | gzip -d > \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && chmod +x \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\"\n" "$B64_PAYLOAD" "$DECODER" > "$OUT_ONELINER"
+printf "%s; mkdir -p \"\${SNAKEOIL_ROOT:-}/usr/bin\" && printf '%%s\\\\n' %s | decode_base64 | gzip -d > \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && chmod +x \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\"\n" "$DECODER" "$PAYLOAD_ARGS" > "$OUT_ONELINER"
 
 # Purist (full boutique "audio router" software profile) offline one-liner
-printf "mkdir -p \"\${SNAKEOIL_ROOT:-}/usr/bin\" && printf '%%s' '%s' | %s | gzip -d > \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && chmod +x \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" && \"\${SNAKEOIL_ROOT:-}/usr/bin/snakeoilwrt\" --preset purist\n" "$B64_PAYLOAD" "$DECODER" > "$OUT_ONELINER_PURIST"
+printf "%s --preset purist\n" "$(cat "$OUT_ONELINER")" > "$OUT_ONELINER_PURIST"
 
 echo "[OK] Generated:"
 echo "     ${OUT_ONELINER}"
 echo "     ${OUT_ONELINER_PURIST}"
 
 echo "==> Verifying round-trip decompression (both base64 and pure-awk fallback)..."
-TMP_CHECK1="$(mktemp)"
-TMP_CHECK2="$(mktemp)"
-trap 'rm -f "$TMP_CHECK1" "$TMP_CHECK2"' EXIT
+TMP_CHECK="$(mktemp -d)"
+trap 'rm -rf "$TMP_CHECK"' EXIT
+ln -s "$(command -v awk)" "$TMP_CHECK/awk"
+SH="$(command -v sh)"
 
-printf '%s' "$B64_PAYLOAD" | base64 -d | gzip -d > "$TMP_CHECK1"
-printf '%s' "$B64_PAYLOAD" | LC_ALL=C awk 'BEGIN{b="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";for(i=0;i<64;i++)m[substr(b,i+1,1)]=i}{gsub(/[^A-Za-z0-9+\/=]/,"");for(i=1;i<=length($0);i+=4){c1=m[substr($0,i,1)];c2=m[substr($0,i+1,1)];s3=substr($0,i+2,1);s4=substr($0,i+3,1);printf "%c",c1*4+int(c2/16);if(s3!="="){c3=m[s3];printf "%c",(c2%16)*16+int(c3/4)}if(s4!="="){c4=m[s4];printf "%c",(c3%4)*64+c4}}}' | gzip -d > "$TMP_CHECK2"
+printf '%s\n' "$B64_PAYLOAD" | "$SH" -c "$DECODER; decode_base64" | gzip -d > "$TMP_CHECK/primary"
+printf '%s\n' "$B64_PAYLOAD" | PATH="$TMP_CHECK" "$SH" -c "$DECODER; decode_base64" | gzip -d > "$TMP_CHECK/fallback"
 
-cmp -s "$SRC" "$TMP_CHECK1" || { echo "[ERR] base64 round-trip mismatch!" >&2; exit 1; }
-cmp -s "$SRC" "$TMP_CHECK2" || { echo "[ERR] awk fallback round-trip mismatch!" >&2; exit 1; }
+cmp -s "$SRC" "$TMP_CHECK/primary" || { echo "[ERR] base64 round-trip mismatch!" >&2; exit 1; }
+cmp -s "$SRC" "$TMP_CHECK/fallback" || { echo "[ERR] awk fallback round-trip mismatch!" >&2; exit 1; }
 echo "[OK] Byte-for-byte round-trip verified for BOTH base64 and pure-awk decoders!"

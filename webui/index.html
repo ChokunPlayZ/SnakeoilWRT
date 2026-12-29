@@ -176,6 +176,19 @@
   }
   .tab-pane { display: none; }
   .tab-pane.active { display: block; }
+  .status-only .tabs { display: none; }
+  [hidden] { display: none !important; }
+
+  .status-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; }
+  .status-toolbar a, .luci-link { color: var(--blue); font-weight: 700; }
+  .status-message { margin: 0; font-size: .85rem; color: var(--pencil); }
+  .status-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+  .status-metrics > div { padding: 10px; border: 2px solid var(--ink); border-radius: 12px 16px 10px 15px; background: #fffef9; }
+  .status-metrics dt { font-size: .76rem; font-weight: 700; color: var(--pencil); }
+  .status-metrics dd { margin: 2px 0 0; font-family: var(--font-display); color: var(--blue); overflow-wrap: anywhere; }
+  #status-network { margin-top: 18px; }
+  .status-table { min-width: 540px; }
+  .status-table td { overflow-wrap: anywhere; }
 
   /* Stat cards */
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 22px; }
@@ -419,7 +432,9 @@
     <button type="button" class="tab-btn" data-tab="vlans" id="tab-vlans">3. VLAN Mappings</button>
     <button type="button" class="tab-btn" data-tab="wifi"  id="tab-wifi">4. Wireless</button>
     <button type="button" class="tab-btn" data-tab="wan"   id="tab-wan">5. WAN</button>
+    <button type="button" class="tab-btn" data-tab="status" id="tab-status">Status</button>
   </nav>
+  <p id="luci-edit-prompt" hidden><a class="luci-link" href="/cgi-bin/luci/admin/network/snakeoilwrt" target="_top" data-status-label="openControls">Sign in to LuCI to manage this router</a></p>
 
   <!-- ==================== TAB 1: AUDIO TUNING ==================== -->
   <div class="tab-pane active" id="pane-audio">
@@ -767,6 +782,54 @@
       <pre class="console" id="console-wan"></pre>
     </section>
   </div>
+
+  <section class="tab-pane" id="pane-status" aria-labelledby="status-title">
+    <div class="has-crayon panel" data-crayon="#2968cf" data-border="#2a2621" data-seed="80">
+      <h2 class="sec-title" id="status-title" data-status-label="routerStatus">Router Status</h2>
+      <div class="status-toolbar">
+        <button type="button" class="btn sm" id="btn-status-refresh" data-status-label="refreshStatus" hidden>Refresh</button>
+        <a href="/cgi-bin/luci/admin/status/snakeoilwrt" target="_top" id="status-sign-in" data-status-label="signInStatus" hidden>Sign in to LuCI</a>
+        <p class="status-message" id="status-message" role="status"></p>
+      </div>
+      <dl class="status-metrics" id="status-metrics" hidden>
+        <div><dt data-status-label="model">Model</dt><dd id="status-model">—</dd></div>
+        <div><dt data-status-label="firmware">Firmware</dt><dd id="status-firmware">—</dd></div>
+        <div><dt data-status-label="uptime">Uptime</dt><dd id="status-uptime">—</dd></div>
+        <div><dt data-status-label="load">Load · 1 / 5 / 15 min</dt><dd id="status-load">—</dd></div>
+        <div><dt data-status-label="memory">Memory used</dt><dd id="status-memory">—</dd></div>
+        <div><dt data-status-label="storage">Storage available</dt><dd id="status-storage">—</dd></div>
+      </dl>
+    </div>
+    <div id="status-network" hidden>
+      <div class="has-crayon panel" data-crayon="#32a347" data-border="#2a2621" data-seed="81">
+        <h2 class="sec-title" id="status-clients-title" data-status-label="clients">Known Clients</h2>
+        <div class="table-wrap">
+          <table class="vlan-table status-table" aria-labelledby="status-clients-title">
+            <thead><tr>
+              <th scope="col" data-status-label="hostname">Hostname</th>
+              <th scope="col" data-status-label="mac">MAC address</th>
+              <th scope="col">IPv4</th><th scope="col">IPv6</th>
+            </tr></thead>
+            <tbody id="status-clients"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="has-crayon panel" data-crayon="#ef7e1c" data-border="#2a2621" data-seed="82">
+        <h2 class="sec-title" id="status-leases-title" data-status-label="leases">DHCP Leases</h2>
+        <div class="table-wrap">
+          <table class="vlan-table status-table" aria-labelledby="status-leases-title">
+            <thead><tr>
+              <th scope="col" data-status-label="hostname">Hostname</th>
+              <th scope="col" data-status-label="address">IP address</th>
+              <th scope="col" data-status-label="leaseId">MAC / DUID</th>
+              <th scope="col" data-status-label="expires">Expires in</th>
+            </tr></thead>
+            <tbody id="status-leases"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -776,7 +839,19 @@
       langBtn: "ไทย",
       sub: "OpenWrt Audio Path, Ports, VLAN, Wireless & WAN Manager",
       modeReady: "LuCI Ready",
-      tabs: ["1. Audio Tuning", "2. Port Manager", "3. VLAN Mappings", "4. Wireless", "5. WAN"],
+      tabs: ["1. Audio Tuning", "2. Port Manager", "3. VLAN Mappings", "4. Wireless", "5. WAN", "Status"],
+      status: {
+        routerStatus: "Router Status", refreshStatus: "Refresh", signInStatus: "Sign in to LuCI",
+        openControls: "Sign in to LuCI to manage this router",
+        model: "Model", firmware: "Firmware", uptime: "Uptime", load: "Load · 1 / 5 / 15 min",
+        memory: "Memory used", storage: "Storage available", clients: "Known Clients", leases: "DHCP Leases",
+        hostname: "Hostname", mac: "MAC address", address: "IP address", leaseId: "MAC / DUID", expires: "Expires in",
+        signInHint: "Open this page from LuCI to view live router and client information.",
+        loading: "Loading router status…", unavailable: "Router status is unavailable. Check your LuCI session and try again.",
+        partial: "Some router information is unavailable.", updated: "Updated ",
+        noClients: "No known clients.", noLeases: "No DHCP leases.", noData: "Data unavailable.",
+        unlimited: "Unlimited", expired: "Expired", units: ["d", "h", "m", "s"]
+      },
       lblVlan: "Audio VLAN", flatLan: "Flat LAN", lblTweaks: "Enabled Options",
       presetPrefix: "Preset: ", presetNames: { balanced: "Balanced", purist: "Purist", extreme: "Extreme", custom: "Custom" },
       lblPhy: "Ethernet PHY", eeeOff: "EEE disabled", lblQdisc: "Packet Queue",
@@ -830,7 +905,19 @@
       langBtn: "EN",
       sub: "จัดการเครือข่ายเสียง พอร์ต LAN, VLAN, Wi-Fi และ WAN บน OpenWrt",
       modeReady: "พร้อมใช้งาน",
-      tabs: ["1. ปรับแต่งเสียง", "2. จัดการพอร์ต", "3. จัดการ VLAN", "4. จัดการ Wi-Fi", "5. ตั้งค่า WAN"],
+      tabs: ["1. ปรับแต่งเสียง", "2. จัดการพอร์ต", "3. จัดการ VLAN", "4. จัดการ Wi-Fi", "5. ตั้งค่า WAN", "สถานะ"],
+      status: {
+        routerStatus: "สถานะเราเตอร์", refreshStatus: "รีเฟรช", signInStatus: "เข้าสู่ระบบ LuCI",
+        openControls: "เข้าสู่ระบบ LuCI เพื่อจัดการเราเตอร์",
+        model: "รุ่น", firmware: "เฟิร์มแวร์", uptime: "เวลาทำงาน", load: "โหลดเฉลี่ย · 1 / 5 / 15 นาที",
+        memory: "หน่วยความจำที่ใช้", storage: "พื้นที่จัดเก็บที่เหลือ", clients: "อุปกรณ์ที่รู้จัก", leases: "รายการเช่า DHCP",
+        hostname: "ชื่ออุปกรณ์", mac: "ที่อยู่ MAC", address: "ที่อยู่ IP", leaseId: "MAC / DUID", expires: "เวลาที่เหลือ",
+        signInHint: "เปิดหน้านี้จาก LuCI เพื่อดูสถานะเราเตอร์และข้อมูลอุปกรณ์ล่าสุด",
+        loading: "กำลังโหลดสถานะเราเตอร์…", unavailable: "ดูสถานะเราเตอร์ไม่ได้ ตรวจสอบการเข้าสู่ระบบ LuCI แล้วลองอีกครั้ง",
+        partial: "ข้อมูลเราเตอร์บางส่วนไม่พร้อมใช้งาน", updated: "อัปเดตเมื่อ ",
+        noClients: "ไม่พบอุปกรณ์", noLeases: "ไม่มีรายการเช่า DHCP", noData: "ไม่มีข้อมูล",
+        unlimited: "ไม่หมดอายุ", expired: "หมดอายุ", units: ["วัน", "ชม.", "นาที", "วิ"]
+      },
       lblVlan: "วง Audio VLAN", flatLan: "ไม่แยก VLAN", lblTweaks: "รายการที่เปิดใช้",
       presetPrefix: "โหมด: ", presetNames: { balanced: "สมดุล", purist: "จัดเต็ม", extreme: "ไร้คลื่น", custom: "กำหนดเอง" },
       lblPhy: "พอร์ต Ethernet", eeeOff: "ปิดโหมด EEE", lblQdisc: "ระบบจัดคิวแพ็กเก็ต",
@@ -986,6 +1073,11 @@
   var urlParams = new URLSearchParams(location.search);
   var urlLang = urlParams.get("lang");
   var urlTab = urlParams.get("tab");
+  var statusOnly = urlParams.get("statusOnly") === "1";
+  var statusData = null;
+  var statusPhase = "signInHint";
+  var statusUpdated = null;
+  document.body.classList.toggle("status-only", statusOnly);
   var savedLang = "";
   try { savedLang = localStorage.getItem("snakeoil_lang") || ""; } catch (e) {}
   var initLang = (urlLang === "th" || urlLang === "en") ? urlLang
@@ -994,7 +1086,7 @@
 
   var state = {
     lang: initLang,
-    tab: (urlTab && ["audio","ports","vlans","wifi","wan"].indexOf(urlTab) >= 0) ? urlTab : "audio",
+    tab: statusOnly ? "status" : (["audio","ports","vlans","wifi","wan","status"].indexOf(urlTab) >= 0 ? urlTab : "audio"),
     preset: "balanced",
     vlan: true, igmp: true, eee: true, leds: true, sysctl: true, dscp: true,
     force100m: false, noUsb: false, noUnused: false, noWifi: false,
@@ -1041,6 +1133,8 @@
     // Re-decorate visible boxes so SVG sizing is crisp
     var pane = document.getElementById("pane-" + tab);
     if (pane) pane.querySelectorAll(".has-crayon").forEach(decorateCrayonBox);
+    renderStatus();
+    if (tab === "status") refreshStatus();
   }
 
   function applyLangStrings() {
@@ -1049,9 +1143,13 @@
     document.getElementById("btn-lang").textContent = L.langBtn;
     document.getElementById("t-sub").textContent = L.sub;
     if (!state.routerInfo) document.getElementById("mode-pill").textContent = L.modeReady;
-    ["tab-audio","tab-ports","tab-vlans","tab-wifi","tab-wan"].forEach(function(id, idx) {
+    ["tab-audio","tab-ports","tab-vlans","tab-wifi","tab-wan","tab-status"].forEach(function(id, idx) {
       document.getElementById(id).textContent = L.tabs[idx];
     });
+    document.querySelectorAll("[data-status-label]").forEach(function(el) {
+      el.textContent = L.status[el.dataset.statusLabel];
+    });
+    renderStatus();
     document.getElementById("lbl-vlan").textContent = L.lblVlan;
     document.getElementById("lbl-tweaks").textContent = L.lblTweaks;
     document.getElementById("lbl-phy").textContent = L.lblPhy;
@@ -1463,20 +1561,39 @@
   }
 
   /* === CGI COMMUNICATION === */
+  function luciContext() {
+    try {
+      var luci = window.parent !== window ? window.parent.L : null;
+      return luci && luci.env && luci.env.sessionid ? luci : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function showLog(elId, txt) {
     var c = document.getElementById(elId);
     c.textContent = txt; c.classList.add("show");
   }
 
   function postCgi(params, logId) {
+    var luci = luciContext();
+    if (!luci) {
+      showLog(logId, I18N[state.lang].status.openControls);
+      return;
+    }
     showLog(logId, state.lang === "th" ? "กำลังบันทึกไปยังเราเตอร์..." : "Applying changes on router...");
     fetch("/cgi-bin/snakeoilwrt", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Snakeoil-Session": luci.env.sessionid },
       body: params.toString()
-    }).then(function(r) { return r.text(); })
-      .then(function(txt) { showLog(logId, txt); probeRouter(); })
-      .catch(function(e) { showLog(logId, "CGI unavailable in preview: " + e.message); });
+    }).then(function(r) {
+      if (r.status === 403) throw new Error(I18N[state.lang].status.openControls);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function(txt) {
+      showLog(logId, txt);
+      probeRouter();
+    }).catch(function(e) { showLog(logId, e.message); });
   }
 
   function callAudioCgi(action) {
@@ -1567,8 +1684,11 @@
   }
 
   function probeRouter() {
-    if (location.protocol === "file:" || location.hostname === "t3-page.localhost") return;
-    fetch("/cgi-bin/snakeoilwrt?action=status", { cache: "no-store" })
+    var luci = luciContext();
+    if (!luci || statusOnly) return;
+    fetch("/cgi-bin/snakeoilwrt?action=status", {
+      cache: "no-store", headers: { "X-Snakeoil-Session": luci.env.sessionid }
+    })
       .then(function(r) { if (!r.ok) throw new Error("no cgi"); return r.json(); })
       .then(function(data) {
         state.routerInfo = data;
@@ -1596,6 +1716,125 @@
         }
       })
       .catch(function() {});
+  }
+
+  function refreshStatus() {
+    var luci = luciContext();
+    if (!luci || statusPhase === "loading") return;
+    statusPhase = "loading";
+    renderStatus();
+
+    luci.require("rpc").then(function(rpc) {
+      function read(object, method) {
+        return rpc.declare({ object: object, method: method, reject: true })()
+          .catch(function() { return null; });
+      }
+      return Promise.all([
+        read("system", "board"), read("system", "info"), read("luci", "getMountPoints"),
+        read("luci-rpc", "getHostHints"), read("luci-rpc", "getDHCPLeases")
+      ]);
+    }).then(function(results) {
+      if (results.every(function(result) { return !result; })) throw new Error("No status data");
+      statusData = results;
+      statusUpdated = new Date();
+      statusPhase = results.every(Boolean) ? "updated" : "partial";
+      renderStatus();
+    }).catch(function() {
+      statusPhase = "unavailable";
+      renderStatus();
+    });
+  }
+
+  function statusDuration(seconds, units) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "—";
+    var remaining = Math.floor(seconds);
+    var parts = [];
+    [86400, 3600, 60, 1].forEach(function(size, i) {
+      var amount = Math.floor(remaining / size);
+      remaining %= size;
+      if (amount > 0 || (i === 3 && parts.length === 0)) parts.push(amount + " " + units[i]);
+    });
+    return parts.slice(0, 2).join(" ");
+  }
+
+  function statusCapacity(value, total) {
+    if (!Number.isFinite(value) || !Number.isFinite(total) || total <= 0 || value < 0 || value > total) return "—";
+    var unit = total >= 1073741824 ? 1073741824 : 1048576;
+    var format = new Intl.NumberFormat(state.lang, { maximumFractionDigits: 1 });
+    return format.format(value / unit) + " / " + format.format(total / unit) + (unit === 1048576 ? " MiB" : " GiB");
+  }
+
+  function renderStatusRows(id, rows, emptyText) {
+    var table = document.getElementById(id);
+    table.textContent = "";
+    if (!rows.length) {
+      var empty = table.insertRow().insertCell();
+      empty.colSpan = 4;
+      empty.textContent = emptyText;
+      return;
+    }
+    rows.forEach(function(values) {
+      var row = table.insertRow();
+      values.forEach(function(value) {
+        row.insertCell().textContent = value || "—";
+      });
+    });
+  }
+
+  function renderStatus() {
+    var L = I18N[state.lang].status;
+    var signedIn = Boolean(luciContext());
+    var refresh = document.getElementById("btn-status-refresh");
+    refresh.hidden = !signedIn;
+    refresh.disabled = statusPhase === "loading";
+    document.getElementById("status-sign-in").hidden = signedIn || location.protocol === "file:";
+    document.getElementById("luci-edit-prompt").hidden = signedIn || statusOnly || state.tab === "status" || location.protocol === "file:";
+    document.getElementById("status-message").textContent = statusPhase === "updated"
+      ? L.updated + statusUpdated.toLocaleTimeString(state.lang) : L[statusPhase];
+    document.getElementById("status-metrics").hidden = !statusData;
+    document.getElementById("status-network").hidden = !statusData;
+    if (!statusData) return;
+
+    var board = statusData[0] || {};
+    var info = statusData[1] || {};
+    var memory = info.memory || {};
+    var mounts = statusData[2] && statusData[2].result;
+    var overlay = Array.isArray(mounts) && mounts.find(function(mount) { return mount.mount === "/overlay"; });
+    var root = Array.isArray(mounts) && mounts.find(function(mount) { return mount.mount === "/"; });
+    var storage = overlay || root || {};
+    var loadFormat = new Intl.NumberFormat(state.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var metrics = {
+      model: board.model,
+      firmware: board.release && board.release.description,
+      uptime: statusDuration(info.uptime, L.units),
+      load: Array.isArray(info.load) && info.load.map(function(value) { return loadFormat.format(value / 65536); }).join(" / "),
+      memory: statusCapacity(memory.total - memory.available, memory.total),
+      storage: statusCapacity(storage.avail, storage.size)
+    };
+    Object.keys(metrics).forEach(function(key) {
+      document.getElementById("status-" + key).textContent = metrics[key] || "—";
+    });
+
+    var hints = statusData[3] || {};
+    var clients = Object.keys(hints).sort().map(function(mac) {
+      var host = hints[mac];
+      return [host.name, mac, (host.ipaddrs || []).join(", "), (host.ip6addrs || []).join(", ")];
+    });
+    renderStatusRows("status-clients", clients, statusData[3] ? L.noClients : L.noData);
+
+    var leases = statusData[4];
+    var v4 = leases && leases.dhcp_leases || [];
+    var v6 = leases && leases.dhcp6_leases || [];
+    var leaseRows = v4.concat(v6).map(function(lease) {
+      var expires = lease.expires === false ? L.unlimited
+        : lease.expires === 0 ? L.expired : statusDuration(lease.expires, L.units);
+      var addresses = lease.ip6addrs || [lease.ipaddr || lease.ip6addr];
+      return [lease.hostname, addresses.join(", "), lease.duid || lease.macaddr, expires];
+    });
+    renderStatusRows("status-leases", leaseRows, leases ? L.noLeases : L.noData);
+    if (state.tab === "status") {
+      document.querySelectorAll("#pane-status .has-crayon").forEach(decorateCrayonBox);
+    }
   }
 
   /* === WIRE EVENTS === */
@@ -1642,6 +1881,7 @@
   document.getElementById("btn-save-wifi").addEventListener("click", saveWireless);
   document.getElementById("wan-proto").addEventListener("change", syncWanFields);
   document.getElementById("btn-save-wan").addEventListener("click", saveWan);
+  document.getElementById("btn-status-refresh").addEventListener("click", refreshStatus);
 
   document.querySelectorAll(".has-crayon").forEach(decorateCrayonBox);
   applyLangStrings();

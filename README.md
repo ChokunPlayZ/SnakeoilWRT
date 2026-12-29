@@ -44,12 +44,14 @@ wget -qO- https://raw.githubusercontent.com/ChokunPlayZ/SnakeoilWRT/main/snakeoi
 
 ### LuCI EazyUI (EN / ไทย)
 
-Running SnakeoilWRT automatically registers **LuCI → Network → SnakeoilWRT** (and `http://<router-ip>/snakeoil/`) with 5 full router management tabs backed by a strictly-sanitized OpenWrt CGI endpoint (`/www/cgi-bin/snakeoilwrt`) — 100% self-contained offline (all `Mali` + `Sriracha` WOFF2 fonts inlined, zero CDN requests):
+Sign in to **LuCI → Network → SnakeoilWRT** as root to use the router controls. The standalone page at `http://<router-ip>/snakeoil/index.html` links to LuCI. All fonts are embedded for offline use.
+
 - **1. Audio Tuning:** Presets (`Balanced`, `Purist`, `Extreme`), granular toggles, DNS/DHCP/inter-VLAN options, one-click Apply / Dry-Run / Revert
 - **2. Port Manager:** Per-RJ45 port role (`LAN`, `Audio VLAN`, `Disabled`), link speed (`Auto / 100M / 10M`), EEE toggle, admin up/down
 - **3. VLAN Mappings:** Interactive 802.1Q / `bridge-vlan` port tagging matrix (`—`, `U*`, `T`), custom subnets, DHCP pools, and firewall zones
 - **4. Wireless Manager:** Per-radio channel, width (`HT20..HE160`), TX power, country code, and multi-SSID editor (security, VLAN mapping, client isolation, multicast-to-unicast, hidden SSID)
 - **5. WAN Manager:** DHCP, PPPoE (Bridge Mode), Static IP, ISP VLAN ID, MTU, MAC clone, DNS, IPv6, TCP MSS clamping, and Software/Hardware Flow Offloading
+- **Status:** Router uptime, firmware, load, memory, storage, known clients, and IPv4/IPv6 DHCP leases. Also available under **LuCI → Status → SnakeoilWRT**.
 - Full **English / Thai (`EN / ไทย`)** toggle; skip Web UI installation anytime with `--no-webui`
 
 ---

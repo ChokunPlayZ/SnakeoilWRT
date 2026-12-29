@@ -59,6 +59,20 @@ create_mock_router() {
     printf "ondemand\n" > "${_dir}/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"
     printf "1\n" > "${_dir}/sys/bus/usb/devices/usb1/authorized"
 
+    cat <<'EOF' > "${_dir}/bin/ubus"
+#!/bin/sh
+[ "$*" = 'call session get {"ubus_rpc_session":"0123456789abcdef0123456789abcdef"}' ] || exit 1
+printf '%s\n' '{"values":{"username":"root"}}'
+EOF
+    cat <<'EOF' > "${_dir}/bin/jsonfilter"
+#!/usr/bin/env python3
+import json
+import sys
+
+print(json.load(sys.stdin)["values"]["username"])
+EOF
+    chmod +x "${_dir}/bin/ubus" "${_dir}/bin/jsonfilter"
+
     # Common base configs
     cat <<'EOF' > "${_dir}/etc/config/system"
 config system
@@ -471,8 +485,19 @@ assert_exists "${R3}/www/snakeoil/index.html" "Installed LuCI crayon Web UI HTML
 assert_exists "${R3}/www/cgi-bin/snakeoilwrt" "Installed LuCI CGI backend"
 assert_exists "${R3}/usr/share/luci/menu.d/luci-app-snakeoilwrt.json" "Registered LuCI Network -> SnakeoilWRT menu"
 assert_exists "${R3}/www/luci-static/resources/view/snakeoilwrt/main.js" "Installed LuCI view module"
+assert_file_contains "${R3}/usr/share/luci/menu.d/luci-app-snakeoilwrt.json" '"admin/status/snakeoilwrt"' "Registered LuCI Status -> SnakeoilWRT menu"
 
 # CGI GET status & POST dry-run check
+SNAKEOIL_ROOT="$R3" PATH="${R3}/bin:${PATH}" REQUEST_METHOD=GET HTTP_X_SNAKEOIL_SESSION= \
+    dash "${R3}/www/cgi-bin/snakeoilwrt" | grep -Fq '403 Forbidden' \
+    && pass "CGI denies unauthenticated reads" || fail "CGI accepted an unauthenticated read"
+
+printf 'action=revert' | \
+    SNAKEOIL_ROOT="$R3" PATH="${R3}/bin:${PATH}" REQUEST_METHOD=POST HTTP_X_SNAKEOIL_SESSION=ffffffffffffffffffffffffffffffff \
+    dash "${R3}/www/cgi-bin/snakeoilwrt" | grep -Fq '403 Forbidden' \
+    && pass "CGI denies writes from an unknown session" || fail "CGI accepted an unknown session"
+
+export HTTP_X_SNAKEOIL_SESSION=0123456789abcdef0123456789abcdef
 SNAKEOIL_ROOT="$R3" PATH="${R3}/bin:${PATH}" REQUEST_METHOD=GET \
     dash "${R3}/www/cgi-bin/snakeoilwrt" | grep -Fq '"installed":true' \
     && pass "CGI GET status returns installed=true JSON" || fail "CGI GET status failed"
@@ -573,12 +598,13 @@ echo "=== Test 8: Offline One-Liner End-to-End Execution ==="
 sh "${REPO_DIR}/tools/build-oneliner.sh" >/dev/null
 R8="${TMPBASE}/r8"
 create_mock_router "$R8" dsa_plain
-ONELINER_CMD="$(cat "${REPO_DIR}/dist/oneliner-purist.txt")"
 SNAKEOIL_ROOT="$R8" PATH="${R8}/bin:${PATH}" SSH_CONNECTION="192.168.1.50 55555 192.168.1.1 22" \
-    dash -c "$ONELINER_CMD" >/dev/null
+    dash "${REPO_DIR}/dist/oneliner-purist.txt" >/dev/null
 assert_file_contains "${R8}/etc/config/network" "option name 'br-audio'" "Offline Purist one-liner executed cleanly end-to-end"
 assert_eq "$(cat "${R8}/sys/bus/usb/devices/usb1/authorized")" "0" "Offline Purist one-liner applied USB Silence Mode"
-assert_exists "${R8}/www/snakeoil/index.html" "Offline Purist one-liner unpacked embedded LuCI Web UI"
+cmp -s "${REPO_DIR}/webui/index.html" "${R8}/www/snakeoil/index.html" \
+    && pass "Offline Purist one-liner unpacked the exact embedded LuCI Web UI" \
+    || fail "Offline Purist one-liner unpacked an incorrect LuCI Web UI"
 assert_file_contains "${R8}/www/snakeoil/index.html" "จัดการเครือข่ายเสียง" "Embedded LuCI EazyUI includes Thai language support"
 assert_file_contains "${R8}/www/snakeoil/index.html" "data:font/woff2;base64," "Embedded LuCI EazyUI inlines WOFF2 fonts for offline use"
 assert_file_not_contains "${R8}/www/snakeoil/index.html" "https://fonts.googleapis.com" "Embedded LuCI EazyUI has zero external Google Fonts dependencies"
